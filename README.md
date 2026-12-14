@@ -29,35 +29,99 @@
 
 ---
 
-## ⚡ Quick Start & Execution
+## ▶️ How to Run
 
-The application is completely self-contained with pre-seeded demonstration data and an isolated environment setup.
+This is the exact setup used to verify this project (backend started, health
+endpoint OK, **35/35 tests passing**): **Python 3.12.3**, dependencies from
+`requirements.txt`, server started with `launch.py` on
+`http://127.0.0.1:8000`. Nothing else needs to be installed — no XAMPP, no
+database server (SQLite is built in).
 
-### 1. One-Click Launch (Windows)
-Double-click **`run_app.bat`** in the root directory:
-- Cleans up and frees port 8000 automatically.
-- Initializes the SQLite database if not present.
-- Launches the Uvicorn web server.
-- Automatically launches your default web browser at **`http://127.0.0.1:8000`**.
+### Step 0 — Install Python (one time only)
 
-### 2. Manual Command Line Setup (Windows / Linux / macOS)
+| Requirement | Exact version |
+| :--- | :--- |
+| Python | **3.12.x recommended** (verified on 3.12.3); 3.11 also works. Do not use 3.10 or older. |
+| Download | https://www.python.org/downloads/ |
+| Windows installer | Tick **"Add python.exe to PATH"** before clicking Install. This is the step people miss. |
+| Check it worked | Open Command Prompt and run `python --version` — it should print `Python 3.12.x`. |
+
+### Step 1 — Get the code
+
+Either download the ZIP from GitHub (**Code → Download ZIP**) and extract it,
+or clone it:
+
 ```bash
-# Clone the repository
 git clone https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine.git
-cd AssureX-Claim-Engine/"02 Source Repository"
+```
 
-# Create and activate virtual environment
+### Step 2 — Run it
+
+**Windows (easiest):** open the extracted/cloned folder and double-click
+**`run.bat`** in the root folder. It automatically:
+
+1. Checks Python is installed and is version 3.11+ (and tells you exactly
+   what to install if not),
+2. Creates a virtual environment (`.venv`) inside `02 Source Repository`,
+3. Installs all dependencies from `requirements.txt`
+   (first run downloads them and can take a few minutes; later runs start fast),
+4. Initializes the SQLite database and seeded demo accounts,
+5. Starts the server and opens **http://127.0.0.1:8000** in your browser.
+
+To stop the server, press **Ctrl+C** in the black window, or just close it.
+Next time, double-click `run.bat` again — no setup repeats.
+
+**Manual (Windows / Linux / macOS):** the same steps `run.bat` performs:
+
+```bash
+cd "02 Source Repository"
 python -m venv .venv
-# On Windows: .venv\Scripts\activate
-# On Linux/macOS: source .venv/bin/activate
-
-# Install dependencies (or use uv: uv pip install -r requirements.txt)
+# Windows:      .venv\Scripts\activate
+# Linux/macOS:  source .venv/bin/activate
 pip install -r requirements.txt
-
-# Run server launcher
+python -c "from assurex_claim_engine.db.database import init_db; init_db()"
 python launch.py
 ```
-Open **`http://127.0.0.1:8000`** in your browser.
+
+Then open **http://127.0.0.1:8000**. Health check:
+**http://127.0.0.1:8000/health** should return `"status": "ok"`.
+
+### Step 3 — Log in (demo accounts)
+
+Demo accounts for every role (Administrator, Claim Reviewer, Service Center,
+Customer) are seeded automatically on first run. Default passwords are
+intentionally **not published in this README** — when running your own copy,
+read them in the seed code:
+`02 Source Repository/src/assurex_claim_engine/db/database.py` (the `init_db`
+function). Change them before any shared or public deployment.
+
+### Optional — Vision CNN + scanned-image OCR extras
+
+The core app runs fully without these: the XGBoost tabular model and PyMuPDF
+embedded-text extraction work out of the box, and if the vision model is
+unavailable, claims route to **manual review** with the reason shown on the
+dossier (no crash). To also enable the Teachable Machine CNN and
+scanned-image OCR, install the optional extras into the same environment:
+
+```bash
+pip install -r requirements-optional.txt
+```
+
+This adds TensorFlow (>=2.16.0) and EasyOCR (>=1.7.0) — a large download
+(500 MB+), so only install it if you need those two features.
+
+### Troubleshooting
+
+| Problem | Fix |
+| :--- | :--- |
+| `'python' is not recognized` | Python was installed without PATH. Reinstall from python.org and tick **"Add python.exe to PATH"**, then run `run.bat` again. |
+| `run.bat` says Python is too old | Install Python **3.12.x** from https://www.python.org/downloads/ (3.11 minimum). |
+| Dependency install fails | Check your internet connection and double-click `run.bat` again — it safely resumes. Antivirus/firewall blocking pip is the usual cause. |
+| Port 8000 already in use | Close any other AssureX/server window first; `launch.py` also frees the port automatically on Windows. |
+| Browser did not open | Wait a few seconds, then open http://127.0.0.1:8000 manually. First start is slower while models load. |
+| Vision/OCR features unavailable | Expected without the optional extras — claims go to manual review. Install `requirements-optional.txt` (above) to enable them. |
+| Want a fresh database | Stop the server, delete the generated `.db` file inside `02 Source Repository`, and run `run.bat` again — demo data is re-seeded. |
+| Run the tests | `pip install pytest>=8.0.0 httpx>=0.27.0` then `python -m pytest tests` inside `02 Source Repository`. |
 
 ---
 

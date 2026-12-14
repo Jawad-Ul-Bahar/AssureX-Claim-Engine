@@ -7,3 +7,6 @@ model_ready_timeout_seconds: 15
 warranty_alert_days: 30
 disagreement_alert_rate: 0.2
 manual_review_spike_rate: 0.4
+ocr_timeout_seconds: 30
+tabular_strong_threshold: 0.75
+vision_strong_contradiction_threshold: 0.8

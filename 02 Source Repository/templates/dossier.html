@@ -120,7 +120,7 @@
     <div class="panel">
         <div class="panel-header">
             <div class="panel-title"><svg class="icon" aria-hidden="true"><use href="/static/icons.svg#fa-microchip"></use></svg> Dual-Model Evaluation</div>
-            <span style="font-size: 0.8rem; color: var(--text-sub);">Gap: {{ "%.4f"|format(claim.confidence_difference or 0) }}</span>
+            <span style="font-size: 0.8rem; color: var(--text-sub);">Gap: {% if claim.confidence_difference is none %}n/a (vision unavailable){% else %}{{ "%.4f"|format(claim.confidence_difference) }}{% endif %}</span>
         </div>
         <div class="panel-body">
             {% if claim.status == 'Draft' %}
@@ -169,7 +169,7 @@
                         {{ claim.vision_predicted_class }}
                     </div>
                     <div style="font-size: 0.775rem; color: var(--text-muted); margin-bottom: 0.5rem;">Conf: {{ "%.1f"|format((claim.vision_top_confidence or 0)*100) }}%</div>
-                    {% if not claim.vision_top_confidence %}<div style="font-size:0.775rem;color:#b45309;margin-bottom:0.5rem;">Vision model not installed (optional extra) — claim routed to manual review. Install: pip install -r requirements-optional.txt</div>{% endif %}
+                    {% if not claim.vision_top_confidence %}<div style="font-size:0.775rem;color:#b45309;margin-bottom:0.5rem;">Vision model not installed (optional extra) — decision based on the tabular ML model and policy rules only; no vision agreement is claimed. Install: pip install -r requirements-optional.txt</div>{% endif %}
 
                     <div class="confidence-meter">
                         <div class="confidence-label"><span>Valid</span><span>{{ "%.0f"|format(dossier.get('comparison', {}).get('vision_probabilities', {}).get('Valid Claim', 0)*100) }}%</span></div>

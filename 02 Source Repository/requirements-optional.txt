@@ -1,8 +1,14 @@
 # Optional ML extras for AssureX Claim Engine
 # The core app runs without these: XGBoost tabular model + PyMuPDF embedded-text
-# extraction work out of the box, and claims route to manual review when the
-# vision model is unavailable.
+# extraction work out of the box. When the vision model is unavailable,
+# claims are decided by the tabular model + policy rules only and the
+# dossier states that the vision model was not installed.
 # Install these to enable the Teachable Machine CNN and scanned-image OCR:
 #   pip install -r requirements-optional.txt
-tensorflow>=2.16.0
-easyocr>=1.7.0
+# Pinned to the exact versions verified on Python 3.12.3. tf-keras is the
+# legacy Keras 2 loader required to read the Teachable Machine .h5 model;
+# Keras 3 alone cannot deserialize it.
+tensorflow==2.16.2
+keras==3.0.5
+tf-keras==2.16.0
+easyocr==1.7.2

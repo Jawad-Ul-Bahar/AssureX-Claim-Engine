@@ -15,6 +15,12 @@ _DEFAULTS = {
     "uncertainty_threshold": 0.60,
     "strong_match_threshold": 0.10,
     "acceptable_match_threshold": 0.25,
+    # Weighted-fusion thresholds (see decision/fusion.py): a tabular result
+    # at/above tabular_strong_threshold carries the decision unless policy
+    # rules trigger or vision strongly contradicts it at/above
+    # vision_strong_contradiction_threshold with the opposite class.
+    "tabular_strong_threshold": 0.75,
+    "vision_strong_contradiction_threshold": 0.80,
     "pdf_render_dpi": 200,
     "model_ready_timeout_seconds": 15,
     "warranty_alert_days": 30,

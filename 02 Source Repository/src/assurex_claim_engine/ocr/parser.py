@@ -161,7 +161,7 @@ class DocumentOCRParser:
 
                 with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
                     future = executor.submit(_run_image_ocr)
-                    extracted_text = future.result(timeout=3.5)
+                    extracted_text = future.result(timeout=float(get('ocr_timeout_seconds', 30)))
             except Exception as e:
                 print(f"OCR execution warning / timeout: {e}")
                 extracted_text = ""

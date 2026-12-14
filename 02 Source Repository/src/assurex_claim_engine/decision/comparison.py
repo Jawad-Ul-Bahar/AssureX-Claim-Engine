@@ -7,6 +7,12 @@ Calculates confidence differences and evaluates agreement status between:
 Implements SRS Step 10 & Functional Requirements xxii - xxiv:
 - Confidence Difference = | Python Top Confidence - Vision Top Confidence |
 - Model Consistency Status: Strong Match, Acceptable Match, Weak Match, Model Disagreement, Uncertain Result
+
+The consistency status is descriptive evidence recorded on the dossier.
+It is NOT a veto: decision/fusion.py applies weighted fusion where the
+tabular model is the primary signal and vision is a supporting signal
+(strong tabular >= 0.75 decides unless vision strongly contradicts at
+>= 0.80 with the opposite class; see fusion.py for the full rule table).
 """
 
 import sys
@@ -21,7 +27,9 @@ except ImportError:
     def get(key, default=None):  # fallback if config not on path
         return {"uncertainty_threshold": 0.60,
                 "strong_match_threshold": 0.10,
-                "acceptable_match_threshold": 0.25}.get(key, default)
+                "acceptable_match_threshold": 0.25,
+                "tabular_strong_threshold": 0.75,
+                "vision_strong_contradiction_threshold": 0.80}.get(key, default)
 
 
 class DualModelComparator:
@@ -40,6 +48,8 @@ class DualModelComparator:
         uncertainty_thresh = get("uncertainty_threshold", 0.60)
         strong_thresh = get("strong_match_threshold", 0.10)
         acceptable_thresh = get("acceptable_match_threshold", 0.25)
+        tabular_strong_thresh = get("tabular_strong_threshold", 0.75)
+        vision_contradiction_thresh = get("vision_strong_contradiction_threshold", 0.80)
 
         py_class = python_result["predicted_class"]
         py_conf = float(python_result["top_confidence"])
@@ -47,6 +57,33 @@ class DualModelComparator:
         vis_class = vision_result["predicted_class"]
         vis_conf = float(vision_result["top_confidence"])
         
+        if vision_result.get("unavailable"):
+            # Vision model not installed / not loaded: there is no second
+            # prediction to compare. Never report this as agreement,
+            # disagreement, or a 0.0-confidence "Manual Review" vote.
+            return {
+                "classes_match": False,
+                "python_predicted_class": py_class,
+                "python_top_confidence": py_conf,
+                "python_probabilities": python_result.get("probabilities", {}),
+                "vision_predicted_class": vis_class,
+                "vision_top_confidence": vis_conf,
+                "vision_probabilities": vision_result.get("probabilities", {}),
+                "confidence_difference": None,
+                "consistency_status": "Vision Unavailable",
+                "status_description": (
+                    "Vision model not installed (optional extra: "
+                    "pip install -r requirements-optional.txt). Decision is "
+                    "based on the tabular ML model and policy rules only; "
+                    "no vision agreement is claimed."
+                ),
+                "vision_available": False,
+                "decision_basis": "tabular_policy_fallback",
+                "uncertainty_threshold": uncertainty_thresh,
+                "tabular_strong_threshold": tabular_strong_thresh,
+                "vision_strong_contradiction_threshold": vision_contradiction_thresh,
+            }
+
         classes_match = (py_class == vis_class)
         confidence_diff = round(abs(py_conf - vis_conf), 4)
         
@@ -77,7 +114,12 @@ class DualModelComparator:
             "vision_probabilities": vision_result.get("probabilities", {}),
             "confidence_difference": confidence_diff,
             "consistency_status": status,
-            "status_description": description
+            "status_description": description,
+            "vision_available": True,
+            "decision_basis": "weighted_dual_model_fusion",
+            "uncertainty_threshold": uncertainty_thresh,
+            "tabular_strong_threshold": tabular_strong_thresh,
+            "vision_strong_contradiction_threshold": vision_contradiction_thresh,
         }
 
 if __name__ == "__main__":

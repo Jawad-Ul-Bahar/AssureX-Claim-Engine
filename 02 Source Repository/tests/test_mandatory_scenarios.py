@@ -30,7 +30,10 @@ def test_mandatory_scenario(name,changes,py_label,gtm_label,expected):
     if name=='duplicate':assert dossier['duplicates']['is_duplicate']
     if name=='serial_mismatch':assert dossier['contradictions']['has_contradictions']
 
-def test_low_confidence_and_weak_match_require_review():
+def test_low_confidence_tabular_requires_review_but_weak_vision_match_does_not_veto():
+    # Weighted fusion: uncertain tabular (<0.60) still routes to a human,
+    # but a strong tabular result is no longer vetoed by a weak vision
+    # vote that agrees on the class (old "Weak Match" veto removed).
     f=DecisionFusionEngine()
-    for a,b in [(result('Valid Claim',.59),result('Valid Claim',.95)),(result('Valid Claim',.99),result('Valid Claim',.61))]:
-        assert f.evaluate_full_claim(BASE,a,b)['final_decision']=='Manual Review Required'
+    assert f.evaluate_full_claim(BASE,result('Valid Claim',.59),result('Valid Claim',.95))['final_decision']=='Manual Review Required'
+    assert f.evaluate_full_claim(BASE,result('Valid Claim',.99),result('Valid Claim',.61))['final_decision']=='Likely Valid'

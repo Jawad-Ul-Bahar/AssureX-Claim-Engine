@@ -16,6 +16,14 @@ except ImportError:
     TF_AVAILABLE = False
     print("TensorFlow is not installed. Please run `pip install tensorflow`")
 
+try:
+    # The Teachable Machine .h5 was exported with Keras 2; Keras 3 (bundled
+    # with TensorFlow >= 2.16) cannot deserialize it. tf-keras provides the
+    # legacy Keras 2 loader that reads it correctly.
+    import tf_keras
+except ImportError:
+    tf_keras = None
+
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, "../../../"))
 
@@ -61,14 +69,17 @@ class ImageClassifierPipeline:
                     kwargs.pop('groups', None)
                     super().__init__(*args, **kwargs)
 
-            try:
-                self.model = tf.keras.models.load_model(self.model_path, compile=False)
-            except Exception:
-                self.model = tf.keras.models.load_model(
-                    self.model_path,
-                    compile=False,
-                    custom_objects={"DepthwiseConv2D": PatchedDepthwiseConv2D}
-                )
+            if tf_keras is not None:
+                self.model = tf_keras.models.load_model(self.model_path, compile=False)
+            else:
+                try:
+                    self.model = tf.keras.models.load_model(self.model_path, compile=False)
+                except Exception:
+                    self.model = tf.keras.models.load_model(
+                        self.model_path,
+                        compile=False,
+                        custom_objects={"DepthwiseConv2D": PatchedDepthwiseConv2D}
+                    )
             
             self.class_names = []
             if os.path.exists(self.labels_path):
@@ -95,14 +106,15 @@ class ImageClassifierPipeline:
         if not TF_AVAILABLE or (self.model is None and not self._loaded):
             self.load_model()
         if not TF_AVAILABLE or self.model is None:
-            # Honest fallback: vision model is an optional extra. Route the
-            # claim to manual review instead of crashing claim submission.
+            # Honest fallback: vision model is an optional extra. Report it
+            # as unavailable (not a fake "Manual Review" vote) so fusion can
+            # decide from the tabular model + policy rules and label it so.
             return {
-                "predicted_class": "Manual Review",
+                "predicted_class": "Vision Unavailable",
                 "top_confidence": 0.0,
-                "probabilities": {"Valid Claim": 0.0, "Invalid Claim": 0.0, "Manual Review": 1.0},
+                "probabilities": {"Valid Claim": 0.0, "Invalid Claim": 0.0, "Manual Review": 0.0},
                 "unavailable": True,
-                "unavailable_reason": "Vision model not installed (optional extra: pip install -r requirements-optional.txt). Claim routed to manual review.",
+                "unavailable_reason": "Vision model not installed or could not be loaded (optional extra: pip install -r requirements-optional.txt). Decision is based on the tabular ML model and policy rules only.",
             }
 
         try:

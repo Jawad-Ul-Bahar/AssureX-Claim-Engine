@@ -95,7 +95,10 @@ def _load_models_background():
     except Exception as e:
         print(f"[startup] Vision model notice: {e}", flush=True)
 
-    _models_ready = tabular_classifier.best_model is not None and vision_classifier.model is not None
+    # Vision is an optional extra: claim submission must not block when it
+    # is not installed. Fusion falls back to tabular model + policy rules
+    # and labels the decision accordingly.
+    _models_ready = tabular_classifier.best_model is not None
     print(f"[startup] Models ready status: {_models_ready} — total {time.time()-t0:.2f}s", flush=True)
 
 

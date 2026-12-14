@@ -11,6 +11,32 @@ Final Decision Classes:
 - 'Likely Valid'
 - 'Likely Invalid'
 - 'Manual Review Required'
+
+Weighted fusion (vision is a supporting signal, not a veto)
+-----------------------------------------------------------
+The tabular XGBoost model is the primary signal (92% accuracy on the
+project's synthetic test set, 207/225). The Teachable Machine vision
+model reads a rendered summary card and is materially weaker, so a weak
+or "Manual Review" vision vote must not veto a strong tabular result —
+under the old any-disagreement rule every claim routed to manual review
+once TensorFlow was installed. Thresholds live in config/settings.yaml
+(tabular_strong_threshold, vision_strong_contradiction_threshold,
+uncertainty_threshold) and default to the values below:
+
+1. Hard policy fails, warnings, duplicates, contradictions and manual
+   -review policy triggers ALWAYS route to Manual Review Required,
+   regardless of either model.
+2. Tabular predicts 'Manual Review', or tabular confidence is below the
+   uncertainty threshold (0.60) -> Manual Review Required.
+3. Vision strongly contradicts: vision predicts the opposite decisive
+   class (Valid vs Invalid) at >= 0.80 confidence -> Manual Review
+   Required. A vision 'Manual Review' vote is an abstention, never a
+   contradiction.
+4. Strong tabular (>= 0.75) with passing policy and no strong vision
+   contradiction -> Likely Valid / Likely Invalid. Any vision
+   disagreement or weak vote is recorded honestly in the explanation.
+5. Moderate tabular (0.60-0.75) decides only when vision agrees with
+   the tabular class; otherwise Manual Review Required.
 """
 
 from typing import Dict, Any, List
@@ -64,27 +90,124 @@ class DecisionFusionEngine:
             opposing_factors.extend(rule_eval["manual_review_triggers"])
             if rule_eval["missing_documents"]:
                 required_actions.append(f"Request missing documentation: {', '.join(rule_eval['missing_documents'])}")
-        elif comparison["consistency_status"] in ["Model Disagreement", "Uncertain Result", "Weak Match"]:
-            final_decision = "Manual Review Required"
-            opposing_factors.append(f"AI Disagreement / Uncertainty ({comparison['consistency_status']}): {comparison['status_description']}")
-            required_actions.append("Manual reviewer audit required due to model confidence discrepancy.")
-        else:
-            # Models agree and rules pass
+            else:
+                required_actions.append("Manual reviewer to resolve the policy trigger above and record an authorized disposition.")
+        elif not comparison.get("vision_available", True):
+            # Vision model not installed: decide from the tabular model +
+            # policy rules only, and label it as such. Policy hard fails,
+            # warnings, duplicates, contradictions and manual-review
+            # triggers above still route to a human first.
+            vision_notice = (
+                "Vision model not installed (optional extra: "
+                "pip install -r requirements-optional.txt). This decision is "
+                "based on the tabular ML model and policy rules only; "
+                "no vision agreement is claimed."
+            )
             py_pred = python_result["predicted_class"]
-            vis_pred = vision_result["predicted_class"]
-
-            if py_pred == "Valid Claim" and vis_pred == "Valid Claim":
+            py_conf = float(python_result["top_confidence"])
+            uncertainty_thresh = comparison.get("uncertainty_threshold", 0.60)
+            if py_conf < uncertainty_thresh or py_pred == "Manual Review":
+                final_decision = "Manual Review Required"
+                opposing_factors.append(
+                    f"Tabular ML model is uncertain ({py_pred}, {py_conf:.1%} confidence). {vision_notice}"
+                )
+                required_actions.append("Manual reviewer audit required due to tabular model uncertainty without vision support.")
+            elif py_pred == "Valid Claim":
                 final_decision = "Likely Valid"
-                supporting_factors.append("Python ML model & Vision Classifier both predict 'Valid Claim' with strong confidence.")
+                supporting_factors.append(
+                    f"Tabular ML model predicts 'Valid Claim' ({py_conf:.1%} confidence) and policy rules pass. {vision_notice}"
+                )
                 supporting_factors.extend(rule_eval["passed_rules"])
-            elif py_pred == "Invalid Claim" and vis_pred == "Invalid Claim":
+            elif py_pred == "Invalid Claim":
                 final_decision = "Likely Invalid"
-                opposing_factors.append("Python ML model & Vision Classifier both predict 'Invalid Claim'.")
+                opposing_factors.append(
+                    f"Tabular ML model predicts 'Invalid Claim' ({py_conf:.1%} confidence). {vision_notice}"
+                )
                 opposing_factors.extend(rule_eval["failed_rules"])
             else:
                 final_decision = "Manual Review Required"
-                opposing_factors.append(f"Borderline model predictions (Python: {py_pred}, Vision: {vis_pred}).")
+                opposing_factors.append(f"Borderline tabular prediction ({py_pred}). {vision_notice}")
                 required_actions.append("Conduct manual inspection of claim dossier.")
+        else:
+            # Weighted fusion: tabular is primary, vision supports.
+            # Policy hard fails / warnings / duplicates / contradictions /
+            # manual triggers were handled above and always win.
+            py_pred = python_result["predicted_class"]
+            py_conf = float(python_result["top_confidence"])
+            vis_pred = vision_result["predicted_class"]
+            vis_conf = float(vision_result["top_confidence"])
+            uncertainty_thresh = comparison.get("uncertainty_threshold", 0.60)
+            strong_thresh = comparison.get("tabular_strong_threshold", 0.75)
+            contradiction_thresh = comparison.get(
+                "vision_strong_contradiction_threshold", 0.80)
+            decisive = ("Valid Claim", "Invalid Claim")
+            vision_agrees = vis_pred == py_pred
+            # A vision 'Manual Review' vote abstains; only the opposite
+            # decisive class at high confidence contradicts.
+            vision_strongly_contradicts = (
+                py_pred in decisive and vis_pred in decisive
+                and vis_pred != py_pred and vis_conf >= contradiction_thresh
+            )
+            vision_note = (
+                f"Vision model voted '{vis_pred}' ({vis_conf:.1%} confidence); "
+                f"it is a supporting signal, not a veto."
+            )
+
+            if py_pred not in decisive or py_conf < uncertainty_thresh:
+                final_decision = "Manual Review Required"
+                opposing_factors.append(
+                    f"Tabular ML model is uncertain ({py_pred}, {py_conf:.1%} "
+                    f"confidence; uncertainty threshold {uncertainty_thresh:.0%}). "
+                    f"{vision_note}"
+                )
+                required_actions.append("Manual reviewer audit required due to tabular model uncertainty.")
+            elif vision_strongly_contradicts:
+                final_decision = "Manual Review Required"
+                opposing_factors.append(
+                    f"Vision model strongly contradicts the tabular result: "
+                    f"tabular '{py_pred}' ({py_conf:.1%}) vs vision '{vis_pred}' "
+                    f"({vis_conf:.1%}, at/above the {contradiction_thresh:.0%} "
+                    f"strong-contradiction threshold)."
+                )
+                required_actions.append("Manual reviewer audit required due to strong inter-model contradiction.")
+            elif py_conf >= strong_thresh or vision_agrees:
+                # Strong tabular decides on its own; moderate tabular
+                # (uncertainty..strong) decides with vision agreement.
+                strength = "strong" if py_conf >= strong_thresh else "moderate"
+                rationale = (
+                    f"Tabular ML model predicts '{py_pred}' ({py_conf:.1%} "
+                    f"confidence, {strength} signal) and policy rules pass."
+                )
+                if vision_agrees:
+                    rationale += (
+                        f" Vision model agrees ('{vis_pred}', {vis_conf:.1%} "
+                        f"confidence) as a supporting signal."
+                    )
+                if py_pred == "Valid Claim":
+                    final_decision = "Likely Valid"
+                    supporting_factors.append(rationale)
+                    supporting_factors.extend(rule_eval["passed_rules"])
+                else:
+                    final_decision = "Likely Invalid"
+                    opposing_factors.append(rationale)
+                    opposing_factors.extend(rule_eval["failed_rules"])
+                if not vision_agrees:
+                    # Record the disagreement honestly; it did not veto
+                    # because it was not a strong contradiction.
+                    opposing_factors.append(
+                        f"Vision disagreement recorded: {vision_note} It did "
+                        f"not override the {strength} tabular result because "
+                        f"it is below the {contradiction_thresh:.0%} "
+                        f"strong-contradiction threshold for the opposite class."
+                    )
+            else:
+                final_decision = "Manual Review Required"
+                opposing_factors.append(
+                    f"Moderate tabular result ('{py_pred}', {py_conf:.1%}, "
+                    f"below the {strong_thresh:.0%} strong threshold) without "
+                    f"vision agreement. {vision_note}"
+                )
+                required_actions.append("Manual reviewer audit required: moderate tabular confidence needs vision agreement.")
 
         # Default action for valid claims
         if final_decision == "Likely Valid" and not required_actions:
@@ -95,7 +218,17 @@ class DecisionFusionEngine:
         dossier_data = {
             "claim_id": claim.get("claim_id", "CLM-UNKNOWN"),
             "final_decision": final_decision,
+            "vision_available": comparison.get("vision_available", True),
+            "decision_basis": comparison.get("decision_basis", "weighted_dual_model_fusion"),
+            "vision_notice": None if comparison.get("vision_available", True) else comparison.get("status_description"),
             "comparison": comparison,
+            "fusion_thresholds": {
+                "uncertainty_threshold": comparison.get("uncertainty_threshold", 0.60),
+                "tabular_strong_threshold": comparison.get("tabular_strong_threshold", 0.75),
+                "vision_strong_contradiction_threshold": comparison.get(
+                    "vision_strong_contradiction_threshold", 0.80),
+                "vision_role": "supporting signal, not a veto",
+            },
             "rule_evaluation": rule_eval,
             "contradictions": contradiction_eval,
             "duplicates": duplicate_eval,
@@ -118,7 +251,7 @@ def generate_narrative_summary(claim: Any, product: Any = None, dossier: Dict[st
     if isinstance(claim, dict):
         claim_id = claim.get("claim_id") or "CLM-PENDING"
         fault_cat = claim.get("fault_category") or ""
-        status = claim.get("status") or claim.get("final_decision") or "Draft"
+        status = claim.get("status") or claim.get("final_decision") or dossier.get("final_decision") or "Draft"
         doc_hash = claim.get("document_hash") or ""
         py_class = claim.get("python_predicted_class") or ""
         py_conf = claim.get("python_top_confidence") or 0.0
@@ -144,12 +277,12 @@ def generate_narrative_summary(claim: Any, product: Any = None, dossier: Dict[st
 
     # Extract comparison / predictions from dossier if not on claim
     comparison = dossier.get("comparison") or {}
-    if not py_class and comparison.get("python_prediction"):
-        py_class = comparison.get("python_prediction")
-        py_conf = comparison.get("python_confidence", 0.0)
-    if not vis_class and comparison.get("vision_prediction"):
-        vis_class = comparison.get("vision_prediction")
-        vis_conf = comparison.get("vision_confidence", 0.0)
+    if not py_class and comparison.get("python_predicted_class"):
+        py_class = comparison.get("python_predicted_class")
+        py_conf = comparison.get("python_top_confidence", 0.0)
+    if not vis_class and comparison.get("vision_predicted_class"):
+        vis_class = comparison.get("vision_predicted_class")
+        vis_conf = comparison.get("vision_top_confidence", 0.0)
     if not consistency and comparison.get("consistency_status"):
         consistency = comparison.get("consistency_status")
 
@@ -194,7 +327,7 @@ def generate_narrative_summary(claim: Any, product: Any = None, dossier: Dict[st
     elif serial_match in ["Mismatch", "Contradiction"]:
         doc_part = "Purchase documentation was processed, but a potential serial number discrepancy was detected."
     else:
-        doc_part = "Purchase was verified via OCR receipt extraction with valid cryptographic hash integrity."
+        doc_part = "Purchase documentation was recorded as present and the serial number matched the registered product."
 
     # 3. Timeline & Warranty
     rem_days = claim_dict.get("remaining_warranty_days")
@@ -228,7 +361,16 @@ def generate_narrative_summary(claim: Any, product: Any = None, dossier: Dict[st
 
     # 4. Dual-Model Evaluation
     model_part = ""
-    if py_class and vis_class:
+    if consistency == "Vision Unavailable" or vis_class == "Vision Unavailable":
+        try:
+            py_pct = float(py_conf) * 100
+            model_part = (
+                f"Vision model was not installed, so this decision is based on the tabular ML model "
+                f"({py_class}, {py_pct:.1f}% confidence) and policy rules only; no vision agreement is claimed."
+            )
+        except (ValueError, TypeError):
+            model_part = "Vision model was not installed; decision is based on the tabular ML model and policy rules only."
+    elif py_class and vis_class:
         try:
             py_pct = float(py_conf) * 100
             vis_pct = float(vis_conf) * 100
@@ -242,6 +384,13 @@ def generate_narrative_summary(claim: Any, product: Any = None, dossier: Dict[st
                     f"Dual-model evaluation flagged an inter-model divergence ({consistency}): Tabular ML scored {py_class} "
                     f"({py_pct:.1f}%) whereas Vision model scored {vis_class} ({vis_pct:.1f}%)."
                 )
+                if final_dec in ("Likely Valid", "Likely Invalid"):
+                    model_part += (
+                        " Under weighted fusion the vision model is a supporting "
+                        "signal, not a veto: the strong tabular result with "
+                        "passing policy rules carried the decision, and the "
+                        "vision disagreement is recorded on the dossier."
+                    )
         except (ValueError, TypeError):
             pass
 
@@ -250,9 +399,13 @@ def generate_narrative_summary(claim: Any, product: Any = None, dossier: Dict[st
     passed_rules = len(rule_eval.get("passed_rules") or [])
     failed_rules = rule_eval.get("failed_rules") or []
 
+    manual_triggers = rule_eval.get("manual_review_triggers") or []
     if failed_rules:
         fail_desc = ", ".join(r.rstrip(".") for r in failed_rules[:2])
         rule_part = f"Policy rule evaluation triggered {len(failed_rules)} non-compliance exclusion(s): {fail_desc}."
+    elif manual_triggers:
+        trig_desc = ", ".join(r.rstrip(".") for r in manual_triggers[:2])
+        rule_part = f"Policy rule evaluation requires human review: {trig_desc}."
     elif passed_rules:
         rule_part = f"All {passed_rules} policy compliance rules passed verification successfully."
     else:

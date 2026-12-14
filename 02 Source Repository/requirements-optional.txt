@@ -1,0 +1,8 @@
+# Optional ML extras for AssureX Claim Engine
+# The core app runs without these: XGBoost tabular model + PyMuPDF embedded-text
+# extraction work out of the box, and claims route to manual review when the
+# vision model is unavailable.
+# Install these to enable the Teachable Machine CNN and scanned-image OCR:
+#   pip install -r requirements-optional.txt
+tensorflow>=2.16.0
+easyocr>=1.7.0

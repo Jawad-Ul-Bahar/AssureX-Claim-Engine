@@ -92,12 +92,18 @@ class ImageClassifierPipeline:
         Predicts class and probabilities for a visual Claim Summary Card image.
         Returns a dict matching the structure required by fusion.py
         """
-        if not TF_AVAILABLE:
-            raise RuntimeError("TensorFlow is required for the Teachable Machine model")
-        if self.model is None:
+        if not TF_AVAILABLE or (self.model is None and not self._loaded):
             self.load_model()
-        if self.model is None:
-            raise RuntimeError("Teachable Machine model is unavailable")
+        if not TF_AVAILABLE or self.model is None:
+            # Honest fallback: vision model is an optional extra. Route the
+            # claim to manual review instead of crashing claim submission.
+            return {
+                "predicted_class": "Manual Review",
+                "top_confidence": 0.0,
+                "probabilities": {"Valid Claim": 0.0, "Invalid Claim": 0.0, "Manual Review": 1.0},
+                "unavailable": True,
+                "unavailable_reason": "Vision model not installed (optional extra: pip install -r requirements-optional.txt). Claim routed to manual review.",
+            }
 
         try:
             if isinstance(image_path_or_pil, str):

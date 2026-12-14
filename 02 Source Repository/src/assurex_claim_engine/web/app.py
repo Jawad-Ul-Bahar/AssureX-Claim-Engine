@@ -351,7 +351,8 @@ def logout(request: Request):
 @app.get("/health")
 def health_check():
     """Quick liveness probe; also reports model readiness."""
-    return {"status": "ok" if _models_ready else "loading", "models_ready": _models_ready, "python_model_ready": tabular_classifier.best_model is not None, "gtm_model_ready": vision_classifier.model is not None}
+    python_ready = tabular_classifier.best_model is not None
+    return {"status": "ok" if python_ready else "loading", "models_ready": _models_ready, "python_model_ready": python_ready, "gtm_model_ready": vision_classifier.model is not None, "vision_optional": vision_classifier.model is None}
 
 
 # Application routes

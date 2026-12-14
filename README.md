@@ -1,10 +1,12 @@
-# AssureX Claim Engine — Enterprise AI Warranty Adjudication Platform
+# AssureX Claim Engine — AI Warranty Claim Adjudication Platform
+
+**Jawad Ul Bahar | Full-Stack AI Developer | Python • React • AI Automation | SQL & MongoDB**
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Jawad--Ul--Bahar%2FAssureX--Claim--Engine-blue?logo=github)](https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%20%7C%203.12%20%7C%203.15-green.svg?logo=python)](https://www.python.org/)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%20%7C%203.12-green.svg?logo=python)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/Framework-FastAPI-teal.svg?logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Tests Passing](https://img.shields.io/badge/Tests-35%2F35%20Passing-brightgreen.svg?logo=pytest)](08%20Test%20Cases%20and%20Results/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-purple.svg)](02%20Source%20Repository/LICENSE)
 
 ---
 
@@ -13,7 +15,7 @@
 *Lead Systems Integration, Dual-Model Decision Fusion Engine, Quality Assurance & Cloud Deployment*  
 🔗 **Portfolio Repository:** [https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine](https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine)
 
-> **Executive Overview:** AssureX Claim Engine is a production-grade, enterprise AI warranty claim validation and anti-fraud platform. It combines tabular machine learning (XGBoost 91.56% benchmark accuracy), deep learning computer vision (Google Teachable Machine Keras CNN), deterministic rule-based category policy evaluation, and automated document OCR with cryptographic SHA-256 duplicate detection. Designed for high-throughput warranty providers, consumer electronics brands, and insurance operations.
+> **Overview:** AssureX Claim Engine is an AI warranty claim validation platform built for the Aptech Techwiz competition. It combines tabular machine learning (XGBoost — 91.56% accuracy on the project's synthetic benchmark dataset), a Google Teachable Machine Keras CNN for visual claim cards, deterministic rule-based category policy evaluation, and document OCR with SHA-256 duplicate detection. It is a competition/portfolio system with seeded demo data, designed to show how warranty providers and electronics brands could triage claims faster.
 
 | Metric / Dimension | Specification |
 | :--- | :--- |
@@ -21,7 +23,7 @@
 | **Official Repository** | [https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine](https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine) |
 | **Core Framework** | FastAPI (Python 3.11+) + Jinja2 Glassmorphic UI + SQLAlchemy ORM |
 | **AI / ML Pipeline** | XGBoost Tabular Classifier + Google Teachable Machine CNN + Decision Fusion Engine |
-| **Document Ops & Anti-Fraud** | EasyOCR / PyMuPDF Ingestion + SHA-256 Duplicate Receipt Hashing |
+| **Document Ops & Anti-Fraud** | PyMuPDF ingestion (EasyOCR optional extra) + SHA-256 Duplicate Receipt Hashing |
 | **Test Verification** | 35 Automated Pytest Suites Passing (100% of 11 Mandatory SRS Scenarios) |
 | **Event & Theme** | Aptech Techwiz — NextWave AI & ML (AI-Powered Document Ops) |
 
@@ -85,18 +87,16 @@ This project ships a [`render.yaml`](render.yaml) for one-click deployment to [R
 
 ---
 
-## 🔑 Pre-Seeded Evaluation Credentials
+## 🔑 Demo Accounts
 
-Test accounts are pre-configured to evaluate all Role-Based Access Control (RBAC) workflows:
-
-| Role | Email / Username | Password | Key Capabilities |
-| :--- | :--- | :--- | :--- |
-| **Administrator** | `admin@assurex.com` | `admin123` | System analytics dashboard, audit trail, downloadable reports, metric monitoring |
-| **Claim Reviewer** | `reviewer@assurex.com` | `reviewer123` | Reviewer Queue adjudication, decision override with mandatory reason logging |
-| **Service Center** | `service@assurex.com` | `service123` | Claim intake, receipt OCR verification, warranty status checks |
-| **Customer** | `customer@assurex.com` | `customer123` | Claim submission, product registration, status timeline tracking |
+Seeded demo accounts exist for each role (Administrator, Claim Reviewer, Service Center, Customer) so evaluators can walk every workflow locally. Default passwords are intentionally not published here — see the local seed script (`02 Source Repository/seed_demo.py`) when running your own copy, and change them before any shared deployment.
 
 ---
+
+
+## 📸 Screenshots & Demo
+
+Screenshots and a slow walkthrough demo video of the running application are being added after owner review.
 
 ## 🏗️ System Architecture & Dual-Model AI
 
@@ -127,7 +127,7 @@ AssureX Claim Engine processes claims using a multi-stage defense-in-depth pipel
     (Auto-Approve)       (Auto-Reject)       (Reviewer Queue)
 ```
 
-1. **Document Ingestion & OCR:** Extracts customer details, purchase dates, and serial numbers with PyMuPDF/EasyOCR. SHA-256 receipt hashing prevents duplicate claim fraud.
+1. **Document Ingestion & OCR:** Extracts customer details, purchase dates, and serial numbers with PyMuPDF embedded-text extraction; scanned-image OCR via EasyOCR is an optional extra (`pip install -r requirements-optional.txt`). Without the optional extras the app still runs — the vision model reports unavailable and claims route to manual review instead of failing. SHA-256 receipt hashing prevents duplicate claim fraud.
 2. **Tabular Machine Learning Model:** An XGBoost classifier trained on 1,500 balanced records predicts claim validity (`Likely Valid`, `Likely Invalid`, `Manual Review`).
 3. **Computer Vision Model (Google Teachable Machine):** Generates standardized visual Claim Summary Cards without decision leakage, classified via a Keras Deep Learning CNN (`keras_model.h5`).
 4. **Warranty Policy Engine:** JSON-driven rule validation for coverage windows, proof of purchase, authorized repair history, and excluded damages (liquid spill, unauthorized modification).
@@ -167,7 +167,7 @@ pytest tests -v
 | Folder | Name | Highlights & Key Files |
 | :---: | :--- | :--- |
 | **01** | `01 Project Report` | Comprehensive documentation, architecture diagrams, database dictionary |
-| **02** | `02 Source Repository` | Production FastAPI codebase, Jinja2 UI, ML models, DB, tests, `run_app.bat` |
+| **02** | `02 Source Repository` | FastAPI codebase, Jinja2 UI, ML models, DB, tests, `run_app.bat` |
 | **03** | `03 Common Dataset` | 1,500 balanced synthetic claim records (CSV), 2,550 visual Claim Summary Cards |
 | **04** | `04 Python Model Evidence` | Trained XGBoost model (`best_python_model.joblib`), 91.56% test accuracy, classification metrics |
 | **05** | `05 Teachable Machine Evidence` | Exported Google Teachable Machine Keras model (`keras_model.h5`), labels, test predictions |
@@ -199,4 +199,6 @@ Originally developed under the team banner *SFC Karachi Coders* for the Aptech T
 
 ---
 
-*AssureX Claim Engine — Developed and Maintained by [Jawad Ul Bahar](https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine).*
+*AssureX Claim Engine — led and maintained by Jawad Ul Bahar.*
+
+**Jawad Ul Bahar | Full-Stack AI Developer | Python • React • AI Automation | SQL & MongoDB**

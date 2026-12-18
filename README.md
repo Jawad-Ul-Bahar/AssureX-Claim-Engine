@@ -2,7 +2,7 @@
 
 **Jawad Ul Bahar | Full-Stack AI Developer | Python • React • AI Automation | SQL & MongoDB**
 
-🌐 **Live portfolio:** [https://jawad-portfolio-nine.vercel.app](https://jawad-portfolio-nine.vercel.app)
+🌐 **Live portfolio:** [https://jawadulbahar.vercel.app](https://jawadulbahar.vercel.app)
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Jawad--Ul--Bahar%2FAssureX--Claim--Engine-blue?logo=github)](https://github.com/Jawad-Ul-Bahar/AssureX-Claim-Engine)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%20%7C%203.12-green.svg?logo=python)](https://www.python.org/)
